@@ -6,6 +6,7 @@ struct AppSettings {
     var statsUpdateInterval: Double = 2
     var usesUnixCPUPercent = false
     var hidesMetricPercentSymbols = false
+    var usesPixelFont = false
     var visualizerHidesMetricPercentSymbols = false
     var visualizerSourceRawValue = AppModel.VisualizerSource.systemAudio.rawValue
     var visualizerGain: Double = 0.05
@@ -55,6 +56,7 @@ extension AppSettings: Codable {
         case statsUpdateInterval
         case usesUnixCPUPercent
         case hidesMetricPercentSymbols
+        case usesPixelFont
         case visualizerHidesMetricPercentSymbols
         case visualizerSourceRawValue
         case visualizerGain
@@ -81,6 +83,7 @@ extension AppSettings: Codable {
         statsUpdateInterval = try container.decodeIfPresent(Double.self, forKey: .statsUpdateInterval) ?? statsUpdateInterval
         usesUnixCPUPercent = try container.decodeIfPresent(Bool.self, forKey: .usesUnixCPUPercent) ?? usesUnixCPUPercent
         hidesMetricPercentSymbols = try container.decodeIfPresent(Bool.self, forKey: .hidesMetricPercentSymbols) ?? hidesMetricPercentSymbols
+        usesPixelFont = try container.decodeIfPresent(Bool.self, forKey: .usesPixelFont) ?? usesPixelFont
         visualizerHidesMetricPercentSymbols = try container.decodeIfPresent(Bool.self, forKey: .visualizerHidesMetricPercentSymbols) ?? visualizerHidesMetricPercentSymbols
         visualizerSourceRawValue = try container.decodeIfPresent(String.self, forKey: .visualizerSourceRawValue) ?? visualizerSourceRawValue
         visualizerGain = try container.decodeIfPresent(Double.self, forKey: .visualizerGain) ?? visualizerGain

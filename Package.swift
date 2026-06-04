@@ -23,6 +23,7 @@ let package = Package(
                 .linkedFramework("AVFoundation"),
                 .linkedFramework("CoreMedia"),
                 .linkedFramework("IOKit"),
+                .linkedFramework("ServiceManagement"),
                 .linkedFramework("ScreenCaptureKit")
             ]
         ),

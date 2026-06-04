@@ -80,6 +80,7 @@ swiftc -frontend -c \
     "$ROOT_DIR/Sources/SSOLEDMacController/MenuBarView.swift" \
     "$ROOT_DIR/Sources/SSOLEDMacController/SystemStatsMonitor.swift" \
     "$ROOT_DIR/Sources/SSOLEDMacController/VisualizerGainField.swift" \
+    "$ROOT_DIR/Sources/SSOLEDMacController/VisualizerTimingField.swift" \
     -module-name "$MODULE_NAME" \
     -target arm64-apple-macosx13.0 \
     -sdk "$SDK_ROOT" \

@@ -16,7 +16,7 @@ enum ImageRenderer {
         render { _, _ in }
     }
 
-    static func clockImage(date: Date, showsDate: Bool) -> CGImage {
+    static func clockImage(date: Date, showsDate: Bool, usesPixelFont: Bool) -> CGImage {
         let timeFormatter = DateFormatter()
         timeFormatter.dateFormat = "HH:mm"
 
@@ -26,29 +26,40 @@ enum ImageRenderer {
         let timeString = timeFormatter.string(from: date)
         let dateString = dateFormatter.string(from: date).uppercased()
 
-        return render { _, _ in
+        return render { context, _ in
             let background = NSRect(x: 0, y: 0, width: width, height: height)
             NSColor.black.setFill()
             background.fill()
 
-            let dateAttributes: [NSAttributedString.Key: Any] = [
-                .font: NSFont.monospacedSystemFont(ofSize: 9, weight: .medium),
-                .foregroundColor: NSColor.white
-            ]
-            let timeAttributes: [NSAttributedString.Key: Any] = [
-                .font: NSFont.monospacedDigitSystemFont(ofSize: showsDate ? 25 : 30, weight: .bold),
-                .foregroundColor: NSColor.white
-            ]
-
-            let timeSize = timeString.size(withAttributes: timeAttributes)
-            let timeY: CGFloat = showsDate ? 10 : 13
-            let timeOrigin = NSPoint(x: (CGFloat(width) - timeSize.width) / 2, y: timeY)
-            timeString.draw(at: timeOrigin, withAttributes: timeAttributes)
+            if usesPixelFont {
+                let timeScale = showsDate ? 5 : 6
+                let timeWidth = pixelTextWidth(timeString, scale: timeScale, spacing: timeScale)
+                let timeY = showsDate ? 15 : 5
+                drawPixelText(timeString, in: context, x: (width - timeWidth) / 2, y: timeY, scale: timeScale, spacing: timeScale)
+            } else {
+                let timeAttributes: [NSAttributedString.Key: Any] = [
+                    .font: NSFont.monospacedDigitSystemFont(ofSize: showsDate ? 25 : 30, weight: .bold),
+                    .foregroundColor: NSColor.white
+                ]
+                let timeSize = timeString.size(withAttributes: timeAttributes)
+                let timeY: CGFloat = showsDate ? 10 : 13
+                let timeOrigin = NSPoint(x: (CGFloat(width) - timeSize.width) / 2, y: timeY)
+                timeString.draw(at: timeOrigin, withAttributes: timeAttributes)
+            }
 
             if showsDate {
-                let dateSize = dateString.size(withAttributes: dateAttributes)
-                let dateOrigin = NSPoint(x: (CGFloat(width) - dateSize.width) / 2, y: 37)
-                dateString.draw(at: dateOrigin, withAttributes: dateAttributes)
+                if usesPixelFont {
+                    let dateWidth = pixelTextWidth(dateString, scale: 1, spacing: 1)
+                    drawPixelText(dateString, in: context, x: (width - dateWidth) / 2, y: 4, scale: 1, spacing: 1)
+                } else {
+                    let dateAttributes: [NSAttributedString.Key: Any] = [
+                        .font: NSFont.monospacedSystemFont(ofSize: 9, weight: .medium),
+                        .foregroundColor: NSColor.white
+                    ]
+                    let dateSize = dateString.size(withAttributes: dateAttributes)
+                    let dateOrigin = NSPoint(x: (CGFloat(width) - dateSize.width) / 2, y: 37)
+                    dateString.draw(at: dateOrigin, withAttributes: dateAttributes)
+                }
             }
         }
     }
@@ -57,7 +68,8 @@ enum ImageRenderer {
         snapshot: SystemSnapshot,
         showsDate: Bool,
         usesUnixCPUPercent: Bool,
-        hidesMetricPercentSymbols: Bool
+        hidesMetricPercentSymbols: Bool,
+        usesPixelFont: Bool
     ) -> CGImage {
         let timeFormatter = DateFormatter()
         timeFormatter.dateFormat = "HH:mm"
@@ -73,63 +85,87 @@ enum ImageRenderer {
             ("RAM", hidesMetricPercentSymbols ? "\(snapshot.ramPercent)" : "\(snapshot.ramPercent)%")
         ]
 
-        return render { _, _ in
+        return render { context, _ in
             NSColor.black.setFill()
             NSRect(x: 0, y: 0, width: width, height: height).fill()
 
             let dividerX: CGFloat = 62
             let leftWidth = dividerX - 4
-            let timeAttributes: [NSAttributedString.Key: Any] = [
-                .font: NSFont.monospacedDigitSystemFont(ofSize: showsDate ? 23 : 25, weight: .bold),
-                .foregroundColor: NSColor.white
-            ]
-            let dateAttributes: [NSAttributedString.Key: Any] = [
-                .font: NSFont.monospacedSystemFont(ofSize: 8, weight: .semibold),
-                .foregroundColor: NSColor.white
-            ]
-            let labelAttributes: [NSAttributedString.Key: Any] = [
-                .font: NSFont.monospacedSystemFont(ofSize: 7, weight: .semibold),
-                .foregroundColor: NSColor.white
-            ]
-            let valueAttributes: [NSAttributedString.Key: Any] = [
-                .font: NSFont.monospacedDigitSystemFont(ofSize: 11, weight: .bold),
-                .foregroundColor: NSColor.white
-            ]
-            let compactValueAttributes: [NSAttributedString.Key: Any] = [
-                .font: NSFont.monospacedDigitSystemFont(ofSize: 9, weight: .bold),
-                .foregroundColor: NSColor.white
-            ]
 
-            let timeSize = timeString.size(withAttributes: timeAttributes)
-            let timeOrigin = NSPoint(x: max(1, (leftWidth - timeSize.width) / 2), y: showsDate ? 18 : 13)
-            timeString.draw(at: timeOrigin, withAttributes: timeAttributes)
-
-            if showsDate {
-                let dateSize = dateString.size(withAttributes: dateAttributes)
-                let dateOrigin = NSPoint(x: max(2, (leftWidth - dateSize.width) / 2), y: 7)
-                dateString.draw(at: dateOrigin, withAttributes: dateAttributes)
+            if usesPixelFont {
+                let timeScale = 3
+                let timeWidth = pixelTextWidth(timeString, scale: timeScale, spacing: timeScale)
+                drawPixelText(
+                    timeString,
+                    in: context,
+                    x: max(1, (Int(leftWidth) - timeWidth) / 2),
+                    y: showsDate ? 10 : 11,
+                    scale: timeScale,
+                    spacing: timeScale
+                )
+            } else {
+                let timeAttributes: [NSAttributedString.Key: Any] = [
+                    .font: NSFont.monospacedDigitSystemFont(ofSize: showsDate ? 23 : 25, weight: .bold),
+                    .foregroundColor: NSColor.white
+                ]
+                let timeSize = timeString.size(withAttributes: timeAttributes)
+                let timeOrigin = NSPoint(x: max(1, (leftWidth - timeSize.width) / 2), y: showsDate ? 18 : 13)
+                timeString.draw(at: timeOrigin, withAttributes: timeAttributes)
             }
 
-            let path = NSBezierPath()
-            path.move(to: NSPoint(x: dividerX, y: 5))
-            path.line(to: NSPoint(x: dividerX, y: CGFloat(height - 5)))
-            NSColor.white.withAlphaComponent(0.6).setStroke()
-            path.lineWidth = 1
-            path.stroke()
+            if showsDate {
+                if usesPixelFont {
+                    let dateWidth = pixelTextWidth(dateString, scale: 1, spacing: 1)
+                    drawPixelText(dateString, in: context, x: max(1, (Int(leftWidth) - dateWidth) / 2), y: 38, scale: 1, spacing: 1)
+                } else {
+                    let dateAttributes: [NSAttributedString.Key: Any] = [
+                        .font: NSFont.monospacedSystemFont(ofSize: 8, weight: .semibold),
+                        .foregroundColor: NSColor.white
+                    ]
+                    let dateSize = dateString.size(withAttributes: dateAttributes)
+                    let timeAttributes: [NSAttributedString.Key: Any] = [
+                        .font: NSFont.monospacedDigitSystemFont(ofSize: showsDate ? 23 : 25, weight: .bold),
+                        .foregroundColor: NSColor.white
+                    ]
+                    let timeSize = timeString.size(withAttributes: timeAttributes)
+                    let timeX = max(1, (leftWidth - timeSize.width) / 2)
+                    let dateX = max(1, timeX + (timeSize.width - dateSize.width) / 2)
+                    let dateOrigin = NSPoint(x: dateX, y: 7)
+                    dateString.draw(at: dateOrigin, withAttributes: dateAttributes)
+                }
+            }
 
-            let startX: CGFloat = 78
-            let startY: CGFloat = 36
-            let rowGap: CGFloat = 13.5
+            let labelX = 66
+            let valueRightX = 126
+            let rowY = [9, 24, 39]
 
             for (index, row) in rows.enumerated() {
-                let y = startY - CGFloat(index) * rowGap
-                row.0.draw(at: NSPoint(x: startX, y: y), withAttributes: labelAttributes)
-                let chosenAttributes = row.1.count >= 5 ? compactValueAttributes : valueAttributes
-                let valueSize = row.1.size(withAttributes: chosenAttributes)
-                row.1.draw(
-                    at: NSPoint(x: CGFloat(width) - valueSize.width - 3, y: y - 1),
-                    withAttributes: chosenAttributes
-                )
+                if usesPixelFont {
+                    let valueWidth = pixelTextWidth(row.1, scale: 1, spacing: 1)
+                    drawPixelText(row.0, in: context, x: labelX, y: rowY[index], scale: 1, spacing: 1)
+                    drawPixelText(row.1, in: context, x: valueRightX - valueWidth, y: rowY[index], scale: 1, spacing: 1)
+                } else {
+                    let labelAttributes: [NSAttributedString.Key: Any] = [
+                        .font: NSFont.monospacedSystemFont(ofSize: 7, weight: .semibold),
+                        .foregroundColor: NSColor.white
+                    ]
+                    let valueAttributes: [NSAttributedString.Key: Any] = [
+                        .font: NSFont.monospacedDigitSystemFont(ofSize: 11, weight: .bold),
+                        .foregroundColor: NSColor.white
+                    ]
+                    let compactValueAttributes: [NSAttributedString.Key: Any] = [
+                        .font: NSFont.monospacedDigitSystemFont(ofSize: 9, weight: .bold),
+                        .foregroundColor: NSColor.white
+                    ]
+                    let y = CGFloat(36 - index * 13)
+                    row.0.draw(at: NSPoint(x: 78, y: y), withAttributes: labelAttributes)
+                    let chosenAttributes = row.1.count >= 5 ? compactValueAttributes : valueAttributes
+                    let valueSize = row.1.size(withAttributes: chosenAttributes)
+                    row.1.draw(
+                        at: NSPoint(x: CGFloat(width) - valueSize.width - 3, y: y - 1),
+                        withAttributes: chosenAttributes
+                    )
+                }
             }
         }
     }
@@ -138,9 +174,10 @@ enum ImageRenderer {
         levels: [Float],
         metrics: SystemSnapshot?,
         hidesPercentSymbols: Bool,
-        usesUnixCPUPercent: Bool
+        usesUnixCPUPercent: Bool,
+        usesPixelFont: Bool
     ) -> CGImage {
-        render { _, _ in
+        render { context, _ in
             NSColor.black.setFill()
             NSRect(x: 0, y: 0, width: width, height: height).fill()
 
@@ -155,22 +192,28 @@ enum ImageRenderer {
             let maxBarHeight = CGFloat(height) - baseline - topPadding - metricsHeight
 
             if let metrics {
-                let attributes: [NSAttributedString.Key: Any] = [
-                    .font: NSFont.monospacedDigitSystemFont(ofSize: 7, weight: .semibold),
-                    .foregroundColor: NSColor.white
-                ]
                 let values = [
                     formatMetric(metrics.cpuPercent, hidesPercentSymbols: hidesPercentSymbols, forcePercentSymbol: !hidesPercentSymbols),
                     formatMetric(metrics.gpuPercent ?? 0, hidesPercentSymbols: hidesPercentSymbols),
                     formatMetric(metrics.ramPercent, hidesPercentSymbols: hidesPercentSymbols)
                 ]
-                let topY = CGFloat(height) - 9
-                let cellWidth = CGFloat(width) / 3
+                let topY = 2
+                let cellWidth = width / 3
 
                 for (index, value) in values.enumerated() {
-                    let valueSize = value.size(withAttributes: attributes)
-                    let originX = CGFloat(index) * cellWidth + (cellWidth - valueSize.width) / 2
-                    value.draw(at: NSPoint(x: originX, y: topY), withAttributes: attributes)
+                    if usesPixelFont {
+                        let valueWidth = pixelTextWidth(value, scale: 1, spacing: 1)
+                        let originX = index * cellWidth + (cellWidth - valueWidth) / 2
+                        drawPixelText(value, in: context, x: originX, y: topY, scale: 1, spacing: 1)
+                    } else {
+                        let attributes: [NSAttributedString.Key: Any] = [
+                            .font: NSFont.monospacedDigitSystemFont(ofSize: 7, weight: .semibold),
+                            .foregroundColor: NSColor.white
+                        ]
+                        let valueSize = value.size(withAttributes: attributes)
+                        let originX = CGFloat(index) * CGFloat(cellWidth) + (CGFloat(cellWidth) - valueSize.width) / 2
+                        value.draw(at: NSPoint(x: originX, y: CGFloat(height) - 9), withAttributes: attributes)
+                    }
                 }
             }
 
@@ -194,6 +237,106 @@ enum ImageRenderer {
         return hidesPercentSymbols ? "\(value)" : "\(value)%"
     }
 
+    private static func pixelTextWidth(_ text: String, scale: Int, spacing: Int) -> Int {
+        let characters = Array(text.uppercased())
+        guard !characters.isEmpty else { return 0 }
+
+        return characters.enumerated().reduce(0) { width, item in
+            let glyphWidth = pixelGlyph(for: item.element).first?.count ?? 3
+            let trailingSpacing = item.offset == characters.count - 1 ? 0 : spacing
+            return width + glyphWidth * scale + trailingSpacing
+        }
+    }
+
+    private static func drawPixelText(_ text: String, in context: CGContext, x: Int, y: Int, scale: Int, spacing: Int) {
+        guard let data = context.data else { return }
+
+        let bytes = data.assumingMemoryBound(to: UInt8.self.self)
+        var cursorX = x
+
+        for character in text.uppercased() {
+            let glyph = pixelGlyph(for: character)
+            for (rowIndex, row) in glyph.enumerated() {
+                for (columnIndex, pixel) in row.enumerated() where pixel == "1" {
+                    fillPixelBlock(
+                        bytes,
+                        x: cursorX + columnIndex * scale,
+                        y: y + rowIndex * scale,
+                        scale: scale
+                    )
+                }
+            }
+
+            cursorX += (glyph.first?.count ?? 3) * scale + spacing
+        }
+    }
+
+    private static func fillPixelBlock(_ bytes: UnsafeMutablePointer<UInt8>, x: Int, y: Int, scale: Int) {
+        for offsetY in 0 ..< scale {
+            let pixelY = y + offsetY
+            guard pixelY >= 0, pixelY < height else { continue }
+
+            for offsetX in 0 ..< scale {
+                let pixelX = x + offsetX
+                guard pixelX >= 0, pixelX < width else { continue }
+
+                let pixelOffset = (pixelY * width + pixelX) * 4
+                bytes[pixelOffset] = 255
+                bytes[pixelOffset + 1] = 255
+                bytes[pixelOffset + 2] = 255
+                bytes[pixelOffset + 3] = 255
+            }
+        }
+    }
+
+    private static func pixelGlyph(for character: Character) -> [String] {
+        switch character {
+        case "0": ["111", "101", "101", "101", "101", "101", "111"]
+        case "1": ["010", "110", "010", "010", "010", "010", "111"]
+        case "2": ["111", "001", "001", "111", "100", "100", "111"]
+        case "3": ["111", "001", "001", "111", "001", "001", "111"]
+        case "4": ["101", "101", "101", "111", "001", "001", "001"]
+        case "5": ["111", "100", "100", "111", "001", "001", "111"]
+        case "6": ["111", "100", "100", "111", "101", "101", "111"]
+        case "7": ["111", "001", "001", "010", "010", "100", "100"]
+        case "8": ["111", "101", "101", "111", "101", "101", "111"]
+        case "9": ["111", "101", "101", "111", "001", "001", "111"]
+        case "A": ["111", "101", "101", "111", "101", "101", "101"]
+        case "B": ["110", "101", "101", "110", "101", "101", "110"]
+        case "C": ["111", "100", "100", "100", "100", "100", "111"]
+        case "D": ["110", "101", "101", "101", "101", "101", "110"]
+        case "E": ["111", "100", "100", "110", "100", "100", "111"]
+        case "F": ["111", "100", "100", "110", "100", "100", "100"]
+        case "G": ["111", "100", "100", "101", "101", "101", "111"]
+        case "H": ["101", "101", "101", "111", "101", "101", "101"]
+        case "I": ["111", "010", "010", "010", "010", "010", "111"]
+        case "J": ["001", "001", "001", "001", "001", "101", "111"]
+        case "K": ["101", "101", "110", "100", "110", "101", "101"]
+        case "L": ["100", "100", "100", "100", "100", "100", "111"]
+        case "M": ["101", "111", "111", "101", "101", "101", "101"]
+        case "N": ["101", "111", "111", "111", "101", "101", "101"]
+        case "O": ["111", "101", "101", "101", "101", "101", "111"]
+        case "P": ["111", "101", "101", "111", "100", "100", "100"]
+        case "Q": ["111", "101", "101", "101", "101", "111", "001"]
+        case "R": ["110", "101", "101", "110", "110", "101", "101"]
+        case "S": ["111", "100", "100", "111", "001", "001", "111"]
+        case "T": ["111", "010", "010", "010", "010", "010", "010"]
+        case "U": ["101", "101", "101", "101", "101", "101", "111"]
+        case "V": ["101", "101", "101", "101", "101", "101", "010"]
+        case "W": ["101", "101", "101", "101", "111", "111", "101"]
+        case "X": ["101", "101", "101", "010", "101", "101", "101"]
+        case "Y": ["101", "101", "101", "010", "010", "010", "010"]
+        case "Z": ["111", "001", "001", "010", "100", "100", "111"]
+        case ":": ["0", "1", "1", "0", "1", "1", "0"]
+        case "%": ["101", "001", "010", "010", "010", "100", "101"]
+        case "-": ["000", "000", "000", "111", "000", "000", "000"]
+        case "/": ["001", "001", "010", "010", "010", "100", "100"]
+        case ".": ["0", "0", "0", "0", "0", "1", "1"]
+        case " ": ["000", "000", "000", "000", "000", "000", "000"]
+        default: ["111", "001", "010", "010", "000", "010", "000"]
+        }
+    }
+
     static func loadFirstFrame(from url: URL) throws -> CGImage {
         guard
             let source = CGImageSourceCreateWithURL(url as CFURL, nil),
@@ -215,7 +358,8 @@ enum ImageRenderer {
     }
 
     static func previewImage(from image: CGImage) -> NSImage {
-        NSImage(cgImage: image, size: NSSize(width: width * 4, height: height * 4))
+        let monochromeImage = monochromeImage(from: packBitmap(fromRendered: image))
+        return NSImage(cgImage: monochromeImage, size: NSSize(width: width * 4, height: height * 4))
     }
 
     static func packBitmap(
@@ -255,7 +399,7 @@ enum ImageRenderer {
                     let matrixIndex = (y % 4) * 4 + (x % 4)
                     threshold = 192 + bayer4x4[matrixIndex] * 12
                 } else {
-                    threshold = 384
+                    threshold = 320
                 }
 
                 if luminance >= threshold {
@@ -266,6 +410,26 @@ enum ImageRenderer {
         }
 
         return packed
+    }
+
+    private static func monochromeImage(from bitmap: [UInt8]) -> CGImage {
+        render { _, _ in
+            NSColor.black.setFill()
+            NSRect(x: 0, y: 0, width: width, height: height).fill()
+            NSColor.white.setFill()
+
+            for y in 0 ..< height {
+                for x in 0 ..< width {
+                    let bitIndex = y * width + x
+                    let byteIndex = bitIndex / 8
+                    guard byteIndex < bitmap.count else { continue }
+                    let bitMask = UInt8(1 << UInt8(7 - bitIndex % 8))
+                    if bitmap[byteIndex] & bitMask != 0 {
+                        NSRect(x: x, y: height - y - 1, width: 1, height: 1).fill()
+                    }
+                }
+            }
+        }
     }
 
     private static func renderScaled(

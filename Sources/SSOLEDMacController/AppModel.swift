@@ -2,6 +2,7 @@ import AppKit
 import Combine
 import Foundation
 import ImageIO
+import ServiceManagement
 import UniformTypeIdentifiers
 
 @MainActor
@@ -36,6 +37,7 @@ final class AppModel: ObservableObject {
     @Published var previewImage: NSImage?
     @Published var lastError: String?
     @Published var isBusy = false
+    @Published var launchAtLoginEnabled = false
     @Published var recentMessages: [String] = []
     @Published var showsDate = true {
         didSet {
@@ -65,6 +67,14 @@ final class AppModel: ObservableObject {
             guard !isRestoringSettings else { return }
             persistSettings()
             guard mode == .system else { return }
+            Task { await applyCurrentMode() }
+        }
+    }
+    @Published var usesPixelFont = false {
+        didSet {
+            guard !isRestoringSettings else { return }
+            persistSettings()
+            guard mode == .clock || mode == .system || mode == .visualizer else { return }
             Task { await applyCurrentMode() }
         }
     }
@@ -186,6 +196,7 @@ final class AppModel: ObservableObject {
 
     init() {
         restoreSettings()
+        refreshLaunchAtLoginStatus()
         refreshMicrophones()
         installExternalModeObserver()
         applyPendingExternalModeRequestIfNeeded()
@@ -268,6 +279,22 @@ final class AppModel: ObservableObject {
         mode = newMode
     }
 
+    func setLaunchAtLogin(_ enabled: Bool) {
+        do {
+            if enabled {
+                try SMAppService.mainApp.register()
+            } else {
+                try SMAppService.mainApp.unregister()
+            }
+            refreshLaunchAtLoginStatus()
+            lastError = nil
+            appendLog(enabled ? "Enabled launch at login" : "Disabled launch at login")
+        } catch {
+            refreshLaunchAtLoginStatus()
+            present(AppError("Unable to update launch at login: \(error.localizedDescription)"))
+        }
+    }
+
     private func applyCurrentMode() async {
         stopTasks()
 
@@ -310,7 +337,7 @@ final class AppModel: ObservableObject {
     }
 
     private func sendClockFrame() async {
-        let cgImage = ImageRenderer.clockImage(date: Date(), showsDate: showsDate)
+        let cgImage = ImageRenderer.clockImage(date: Date(), showsDate: showsDate, usesPixelFont: usesPixelFont)
         previewImage = ImageRenderer.previewImage(from: cgImage)
 
         do {
@@ -381,7 +408,8 @@ final class AppModel: ObservableObject {
                 snapshot: snapshot,
                 showsDate: showsDate,
                 usesUnixCPUPercent: usesUnixCPUPercent,
-                hidesMetricPercentSymbols: hidesMetricPercentSymbols
+                hidesMetricPercentSymbols: hidesMetricPercentSymbols,
+                usesPixelFont: usesPixelFont
             )
             previewImage = ImageRenderer.previewImage(from: cgImage)
             try await sendBitmap(ImageRenderer.packBitmap(from: cgImage))
@@ -414,7 +442,8 @@ final class AppModel: ObservableObject {
             levels: interpolatedVisualizerLevels(toward: visualizerTargetLevels()),
             metrics: visualizerShowsMetrics ? latestSystemSnapshot : nil,
             hidesPercentSymbols: visualizerHidesMetricPercentSymbols,
-            usesUnixCPUPercent: usesUnixCPUPercent
+            usesUnixCPUPercent: usesUnixCPUPercent,
+            usesPixelFont: usesPixelFont
         )
         updateVisualizerPreviewIfNeeded(from: cgImage)
         let bitmap = ImageRenderer.packBitmap(from: cgImage)
@@ -661,6 +690,10 @@ final class AppModel: ObservableObject {
         }
     }
 
+    private func refreshLaunchAtLoginStatus() {
+        launchAtLoginEnabled = SMAppService.mainApp.status == .enabled
+    }
+
     private func restoreSettings() {
         isRestoringSettings = true
         let settings = AppSettingsStore.load()
@@ -672,6 +705,7 @@ final class AppModel: ObservableObject {
         statsUpdateInterval = settings.statsUpdateInterval
         usesUnixCPUPercent = settings.usesUnixCPUPercent
         hidesMetricPercentSymbols = settings.hidesMetricPercentSymbols
+        usesPixelFont = settings.usesPixelFont
         visualizerHidesMetricPercentSymbols = settings.visualizerHidesMetricPercentSymbols
         visualizerSource = VisualizerSource(rawValue: settings.visualizerSourceRawValue) ?? .systemAudio
         visualizerGain = settings.visualizerGain
@@ -705,6 +739,7 @@ final class AppModel: ObservableObject {
             statsUpdateInterval: statsUpdateInterval,
             usesUnixCPUPercent: usesUnixCPUPercent,
             hidesMetricPercentSymbols: hidesMetricPercentSymbols,
+            usesPixelFont: usesPixelFont,
             visualizerHidesMetricPercentSymbols: visualizerHidesMetricPercentSymbols,
             visualizerSourceRawValue: visualizerSource.rawValue,
             visualizerGain: visualizerGain,

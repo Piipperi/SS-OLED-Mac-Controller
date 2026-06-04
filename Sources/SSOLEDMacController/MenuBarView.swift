@@ -30,6 +30,14 @@ struct MenuBarView: View {
                 }
             }
 
+            Toggle(
+                "Open at login",
+                isOn: Binding(
+                    get: { appModel.launchAtLoginEnabled },
+                    set: { appModel.setLaunchAtLogin($0) }
+                )
+            )
+
             switch appModel.mode {
             case .off:
                 Text("Stop updates and clear the OLED.")

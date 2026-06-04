@@ -41,20 +41,32 @@ struct ContentView: View {
 
     @ViewBuilder
     private var controls: some View {
-        HStack(spacing: 12) {
-            Button("Reconnect") {
-                Task { await appModel.reconnect() }
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 12) {
+                Button("Reconnect") {
+                    Task { await appModel.reconnect() }
+                }
+
+                Button("Send Now") {
+                    Task { await appModel.resendCurrentFrame() }
+                }
+
+                Button("Clear OLED") {
+                    Task { await appModel.clearDisplay() }
+                }
+
+                Toggle(
+                    "Open at login",
+                    isOn: Binding(
+                        get: { appModel.launchAtLoginEnabled },
+                        set: { appModel.setLaunchAtLogin($0) }
+                    )
+                )
+
+                Spacer()
             }
 
-            Button("Send Now") {
-                Task { await appModel.resendCurrentFrame() }
-            }
-
-            Button("Clear OLED") {
-                Task { await appModel.clearDisplay() }
-            }
-
-            Spacer()
+            Toggle("Pixel font", isOn: $appModel.usesPixelFont)
         }
 
         switch appModel.mode {
